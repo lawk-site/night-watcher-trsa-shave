@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>شەڤا ترسی</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Geeza Pro",Tahoma,sans-serif}
+  canvas{display:block}
+  #hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;color:#f5e6e6;font-size:15px;font-weight:700;text-shadow:0 2px 8px #000;pointer-events:none;z-index:5}
+  #red{position:fixed;inset:0;box-shadow:inset 0 0 90px rgba(220,0,0,.85);opacity:0;pointer-events:none;transition:opacity .15s;z-index:4}
+  #stick{position:fixed;left:calc(20px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);pointer-events:none;z-index:5}
+  #knob{position:absolute;left:32px;top:32px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.45)}
+  #menu,#scare{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20}
+  #menu{flex-direction:column;gap:14px;padding:24px;background:rgba(6,2,4,.92);color:#fff;text-align:center}
+  #scare{display:none;background:#000;font-size:120px;z-index:30}
+  h1{margin:0;color:#e2182b;font-size:34px}
+  #q{font-size:20px;max-width:520px;line-height:1.5}
+  #info{font-size:14px;color:#d6c7c7;max-width:460px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  button,label{cursor:pointer;border:0;border-radius:10px;padding:12px 20px;font-size:18px;font-weight:700;font-family:inherit}
+  #yes{background:#b91c1c;color:#fff}
+  #no{background:#27272a;color:#e4e4e7}
+  label{background:#1f2937;color:#f3f4f6;font-size:14px}
+  #song{display:none}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="red"></div>
+<div id="stick"><div id="knob"></div></div>
+
+<div id="menu">
+  <h1>شەڤا ترسی 👁️</h1>
+  <div id="q"></div>
+  <div id="info"></div>
+  <div class="row">
+    <button id="yes">بەلێ، دچم</button>
+    <button id="no" type="button">نا، نەچم</button>
+  </div>
+  <label for="song">🎵 سترانەکا خۆ هەڵبژێرە</label>
+  <input id="song" type="file" accept="audio/*">
+  <audio id="own" loop></audio>
+</div>
+
+<div id="scare">👻</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const Q=`تە دوێریت ب تنێ بچیە ناڤ خانیەکێ کەڤن؟;دەمێ دەرگەهـ بخۆ ڤەدبیت، تە دێ چ کەی؟;تە دەنگێ پێیان ل پشت خۆ بهیستیە؟;تە دوێریت ل ئاوێنێ سەیر کەی سەعەت ٣ شەڤێ؟;ئەگەر ناڤێ تە ژ تاریێ بهێتە گازیکرن، بەرسڤ ددەی؟;کێ د وێنەیێ کەڤن دا سەیری تە دکەت؟;تە دوێریت د دارستانا تاری ڕا دەرباس ببی؟;چرایا تە ڤەمریت، تە دێ چ کەی؟;ئەو بووکە ب شەڤێ جهێ خۆ دگوهۆڕیت؟;تە دێ دەرگەهێ قفلکری ڤەکەی؟
+قوتابخانە ب شەڤێ ڤالایە... یان نە؟;تە دەنگێ زەنگلێ قوتابخانێ ل نیڤا شەڤێ بهیستیە؟;کێ ل سەر تەختەی نڤیسیە «نەزڤڕە»؟;تەلەفۆن لێددەت و ژمارا تە یە، هەلدگری؟;تە دوێریت سندوقەکا کەڤن ڤەکەی؟;ئەگەر سیبەرا تە بێی تە لڤیا، تە دێ چ کەی؟;دەمژمێر ڕاوەستا، بەس دەنگێ وێ دهێت. بۆچی؟;تە دێ بچیە ژۆرا دویماهیێ یا ڕێڕەوێ؟;کێ ل بن پەنجەرا تە ڕاوەستایە؟;تە دوێریت چاڤێن خۆ بگری د تاریێ دا؟
+ئەو کەنینا زارۆکەکی ژ کیڤە دهێت؟;خانیێ بێ خودان چرا تێدا هەلدبیت. دچی؟;تە دێ کلیلا ون ل ناڤ تاریێ بینی؟;هەڤالێ تە گازی دکەت، بەس ئەو ل مالە. دچی؟;تە دوێریت ل دویڤ دەنگێ گریێ بچی؟;کتێبەک بخۆ ڤەدبیت. دخوینی؟;ل دارستانێ ناڤێ تە ل سەر دارەکێ نڤیسیە!;کورسیەک بخۆ دهەژیت. دمینی؟;تە دێ وێنەیێ خۆ بینی کو تە نەگرتیە؟;پێلێن تاریێ نێزیک دبن. دڕەڤی یان دگەڕی؟
+مۆمەک تنێ ماندیە. بەسە بۆ تە؟;تە دوێریت سەیری پشت خۆ بکەی؟;دەرگەهـ سێ جاران هاتە لێدان... کێیە؟;تە دێ رازا ژۆرا گرتی زانی؟;کێ مۆمان هەلدکەت ل خانیێ ڤالا؟;ڕێڕەو درێژتر دبیت هەر جار... بەردەوامی؟;تە دوێریت دەمێ سیبەر سەیری تە دکەت بلڤی؟;ئەو دەنگێ د دیواری دا چییە؟;زەنگلەک ل دارستانێ لێدەت. دچی؟;تە دێ بشێی ١ خولەکێ خۆ ڤەشێری؟
+قوتابیەک مایە ل پۆلێ... ساڵەکە!;تە دوێریت تەلەفۆنا ل سەر ئەردی هەلگری؟;ئەگەر چرا سۆر بوو، تە دێ ڕاوەستی؟;کلیلا دەرکەفتنێ ل نک ویە. دوێری؟;تە وێنەیێن خێزانەکا نەنیاس دیتن ل مالا خۆ؟;شەڤ درێژە و دەرگەهـ نینە. چ دکەی؟;تە دێ بەرسڤا دەنگەکێ بدەی کو دبێژیت «وەرە»؟;چاڤێن سۆر ل تاریێ... دڕەڤی؟;تە هزر دکەی تو ب تنێ یی؟;پرسیارا دویماهیێ: تە دوێریت بگەهیە سپێدێ؟`.split(/;|\n/);
+if(!window.THREE){$('q').textContent='یاری بار نەبوو. ئینترنێتێ خۆ ببینە.';$('yes').hidden=true;throw 0}
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.setSize(innerWidth,innerHeight);document.body.prepend(ren.domElement);
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden&&state==='play')menu('یاری ڕاوەستا. دوبارە دەست پێ بکە.')});
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);cam.rotation.order='YXZ';
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+let n=0;try{n=Math.min(49,Math.max(0,+localStorage.getItem('tirs')||0))}catch(e){}
+const save=()=>{try{localStorage.setItem('tirs',n)}catch(e){}};
+const lam=(c,e=0)=>new THREE.MeshLambertMaterial({color:c,emissive:e}),cube=new THREE.BoxGeometry(1,1,1),ball=new THREE.SphereGeometry(1,12,10),cone=new THREE.ConeGeometry(1,1,10);
+let scene,beam,aim,walls,items,ghost,door,want=0,state='menu',need,got,time,stageType,stageTime,look,cycle,path=0,nextCell;
+const N=8,S=6;
+function mesh(g,m,x,y,z,a,b=a,c=a,p=scene){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(a,b,c);p.add(o);return o}
+function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let v=Math.imul(a^a>>>15,1|a);v=v+Math.imul(v^v>>>7,61|v)^v;return((v^v>>>14)>>>0)/4294967296}}
+let open;const centre=i=>[(i%N-N/2+.5)*S,((i/N|0)-N/2+.5)*S],cellAt=(x,z)=>Math.max(0,Math.min(N-1,x/S+N/2|0))+N*Math.max(0,Math.min(N-1,z/S+N/2|0));
+const near=i=>[[i%N>0,i-1],[i%N<N-1,i+1],[i>=N,i-N],[i<N*N-N,i+N]].filter(a=>a[0]).map(a=>a[1]);
+function maze(R){open=Array.from({length:N*N},()=>new Set());const seen=new Set([0]),stack=[0];
+ const join=(a,b)=>{open[a].add(b);open[b].add(a)};
+ while(stack.length){const c=stack[stack.length-1],l=near(c).filter(x=>!seen.has(x));if(!l.length){stack.pop();continue}const x=l[R()*l.length|0];join(c,x);seen.add(x);stack.push(x)}
+ for(let i=0;i<N*N;i++)for(const j of near(i))if(j>i&&R()<.25)join(i,j)}
+function thing(kind){const g=new THREE.Group(),m=(c,x,y,z,a,b,d,geo=cube,e=c)=>mesh(geo,lam(c,e),x,y,z,a,b,d,g);
+ if(kind===0){m(0xddd6c0,0,.25,0,.12,.5,.12,cube,0x333322);m(0xffa321,0,.62,0,.1,.16,.1,ball)}
+ else if(kind===1){m(0x8a2040,0,.35,0,.25,.5,.25,cone,0x300010);m(0xe8c8a8,0,.72,0,.18,.18,.18,ball,0x332820);for(const x of[-.06,.06])m(0x000000,x,.75,.17,.03,.03,.02,ball,0)}
+ else if(kind===2){m(0x5a2a14,0,.15,0,.6,.14,.45,cube,0x2a1408);m(0xe8e0c8,0,.24,0,.54,.05,.4,cube,0x444030)}
+ else{m(0xd4a514,0,.5,0,.16,.16,.05,ball,0x6a5008);m(0xd4a514,0,.22,0,.07,.45,.05,cube,0x6a5008);m(0xd4a514,.1,.08,0,.16,.07,.05,cube,0x6a5008)}
+ scene.add(g);return g}
+const NAMES=['مۆم 🕯️','بووکە 🪆','کتێب 📕','کلیل 🗝️'];
+function build(){
+ const R=seeded(n*97+13),theme=(n/1|0)%3;stageType=n%3;
+ scene=new THREE.Scene();const bg=[0x050203,0x02060a,0x030503][theme];scene.background=new THREE.Color(bg);scene.fog=new THREE.Fog(bg,4,24);
+ scene.add(new THREE.AmbientLight(0x404058,.55));beam=new THREE.SpotLight(0xfff0cc,1.6,26,.55,.5);aim=new THREE.Object3D();scene.add(beam,aim);beam.target=aim;
+ mesh(cube,lam([0x3a2a20,0x1c2418,0x33363a][theme]),0,-.5,0,N*S,1,N*S);
+ maze(R);walls=[];const wm=lam([0x6a4a3a,0x33241a,0x4d6660][theme]),leaf=lam(0x123018);
+ const wall=(x,z,w,d)=>{walls.push({x,z,w,d});if(theme===1){const k=Math.round(Math.max(w,d)/1.5);for(let i=0;i<=k;i++){const px=x+(w>d?(i/k-.5)*w:0),pz=z+(d>w?(i/k-.5)*d:0);mesh(cube,wm,px,1.6,pz,.55,3.2,.55);mesh(cone,leaf,px,3.6,pz,1.1,2.2,1.1)}}else mesh(cube,wm,x,1.8,z,w,3.6,d)};
+ for(let i=0;i<N*N;i++){const[x,z]=centre(i);if(i%N<N-1&&!open[i].has(i+1))wall(x+S/2,z,.6,S);if(i<N*N-N&&!open[i].has(i+N))wall(x,z+S/2,S,.6)}
+ const h=N*S/2;wall(0,-h,N*S,.6);wall(0,h,N*S,.6);wall(-h,0,.6,N*S);wall(h,0,.6,N*S);
+ const free=[...Array(N*N).keys()].filter(i=>i%N+(i/N|0)>3),pick=()=>free.splice(R()*free.length|0,1)[0];
+ need=stageType===1?1:Math.min(3+(n/15|0),5);const kind=stageType===1?3:(n%5)%3;want=kind;items=[];
+ for(let i=0;i<need;i++){const[x,z]=centre(pick()),m=thing(kind);m.position.set(x,0,z);const l=new THREE.PointLight(0xff5533,.9,5);l.position.set(0,1.2,0);m.add(l);items.push({m,kind})}
+ door=null;if(stageType===1){const[x,z]=centre(N*N-1);door=mesh(cube,lam(0x701818,0x2a0505),x,1.5,z+S/2-.5,2.2,3,.2)}
+ ghost=new THREE.Group();const white=lam(0xcfd6e0,0x39404a);mesh(cone,white,0,1.1,0,.7,2.2,.7,ghost);mesh(ball,white,0,2.2,0,.45,.5,.45,ghost);for(const x of[-.16,.16])mesh(ball,new THREE.MeshBasicMaterial({color:0xff1111}),x,2.25,.4,.09,.12,.06,ghost);mesh(ball,new THREE.MeshBasicMaterial({color:0}),0,2,.4,.1,.17,.06,ghost);
+ const[gx,gz]=centre(N*N-1);ghost.position.set(gx,0,gz);scene.add(ghost);nextCell=N*N-1;
+ const[sx,sz]=centre(0);cam.position.set(sx,1.7,sz);yaw=Math.PI;pitch=0;got=0;time=180;look=false;cycle=4}
+let ac;
+function tone(f,d,wave='sine',vol=.2,to=f){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime;o.type=wave;o.frequency.setValueAtTime(f,a);o.frequency.exponentialRampToValueAtTime(to,a+d);g.gain.setValueAtTime(vol,a);g.gain.exponentialRampToValueAtTime(.001,a+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(a+d)}
+function menu(msg){stopMusic();state='menu';$('menu').style.display='flex';$('q').textContent=Q[n];$('info').textContent=msg||'🎧 هێدفۆن دانە. تلا چەپ: ڕێڤەچوون • تلا ڕاست: سەیرکرن';$('yes').textContent='بەلێ، دچم';$('red').style.opacity=0;$('hud').textContent=''}
+function goal(){return stageType===0?'بگەڕە '+need+' '+NAMES[want]:stageType===1?'کلیلێ 🗝️ بینە، پاشی دەرگەهێ سۆر':'بگەڕە '+need+' '+NAMES[want]+' — دەمێ سۆر بوو، نەلڤە!'}
+$('yes').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}build();state='play';stageTime=0;startMusic();$('menu').style.display='none'};
+$('no').onclick=()=>{$('info').textContent='هاها... دەرگەهـ ل پشت تە هاتە گرتن. چارە نینە! 👁️';$('yes').textContent='باشە... دچم';tone(90,1.2,'sawtooth',.25,40)};
+$('song').onchange=e=>{const f=e.target.files[0];if(f){$('own').src=URL.createObjectURL(f);$('info').textContent='🎵 ستران هاتە دانان.'}};
+let music=null,noise=null;
+function startMusic(){stopMusic();if($('own').src){$('own').currentTime=0;$('own').play().catch(()=>{});return}if(!ac)return;
+ const bus=ac.createGain(),nodes=[];bus.gain.value=.9;bus.connect(ac.destination);
+ const echo=ac.createDelay(1),fb=ac.createGain();echo.delayTime.value=.45;fb.gain.value=.45;echo.connect(fb);fb.connect(echo);echo.connect(bus);
+ for(const[f,wave,vol]of[[41,'sawtooth',.09],[43.5,'sawtooth',.08],[82,'sine',.12],[233,'sine',.018],[247,'sine',.016]]){const o=ac.createOscillator(),g=ac.createGain(),l=ac.createOscillator(),a=ac.createGain(),lp=ac.createBiquadFilter();o.type=wave;o.frequency.value=f;lp.frequency.value=420;g.gain.value=vol;l.frequency.value=.05+Math.random()*.2;a.gain.value=vol*.7;l.connect(a);a.connect(g.gain);o.connect(lp);lp.connect(g);g.connect(bus);o.start();l.start();nodes.push(o,l)}
+ const note=(f,d,vol,wave,at=0)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=wave;o.frequency.value=f*(1+(Math.random()-.5)*.02);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(bus);g.connect(echo);o.start(t);o.stop(t+d)};
+ if(!noise){noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+ const whisper=()=>{const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;src.buffer=noise;bp.type='bandpass';bp.Q.value=9;bp.frequency.setValueAtTime(700+Math.random()*1500,t);bp.frequency.linearRampToValueAtTime(500+Math.random()*2000,t+1.6);g.gain.setValueAtTime(.001,t);for(let k=0;k<5;k++){g.gain.linearRampToValueAtTime(.3,t+k*.32+.12);g.gain.linearRampToValueAtTime(.02,t+k*.32+.3)}g.gain.linearRampToValueAtTime(.001,t+1.8);src.connect(bp);bp.connect(g);g.connect(bus);g.connect(echo);src.start(t);src.stop(t+1.9)};
+ const tune=[659,622,659,494,523,440,415,440];let step=0;
+ const timer=setInterval(()=>{const i=step++%32;if(i<8)note(tune[i],1.4,.09,'triangle');if(i===12||i===27)whisper();if(i===20){note(1397,2.5,.04,'sine');note(1480,2.5,.04,'sine')}if(Math.random()<.06)note(70+Math.random()*60,.9,.12,'square');if(i===30)note(38,3,.3,'sine')},520);
+ music={bus,nodes,timer}}
+function stopMusic(){$('own').pause&&$('own').pause();if(!music)return;clearInterval(music.timer);music.nodes.forEach(o=>o.stop());music.bus.disconnect();music=null}
+function caught(){stopMusic();state='scare';$('scare').style.display='flex';tone(900,.9,'sawtooth',.35,200);tone(1300,.9,'square',.15,300);setTimeout(()=>{$('scare').style.display='none';menu('👻 تو گرت! جارەکا دی تاقی بکە.')},1100)}
+function win(){tone(500,.8,'triangle',.2,1000);if(n===49){n=0;save();menu('🏆 دەستخۆش! تو گەهشتیە سپێدێ. تە هەر ٥٠ خلاس کرن!')}else{n++;save();menu('✅ تو ڕزگار بووی! پرسیارا دی:')}}
+let mv={x:0,y:0},mid=null,lid=null,ox,oy,lx,ly,yaw=0,pitch=0,beatT=0;const keys={},el=ren.domElement;
+el.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth/2&&mid===null){mid=e.pointerId;ox=e.clientX;oy=e.clientY}else if(lid===null){lid=e.pointerId;lx=e.clientX;ly=e.clientY}el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',e=>{if(e.pointerId===mid){const x=(e.clientX-ox)/45,y=(e.clientY-oy)/45,k=Math.max(1,Math.hypot(x,y));mv={x:x/k,y:y/k};$('knob').style.transform=`translate(${mv.x*32}px,${mv.y*32}px)`}if(e.pointerId===lid){yaw-=(e.clientX-lx)*.007;pitch=Math.max(-.7,Math.min(.7,pitch-(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY}});
+const up=e=>{if(e.pointerId===mid){mid=null;mv={x:0,y:0};$('knob').style.transform=''}if(e.pointerId===lid)lid=null};
+el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>keys[e.code]=1);addEventListener('keyup',e=>keys[e.code]=0);
+const blocked=(x,z)=>walls.some(w=>Math.abs(x-w.x)<w.w/2+.45&&Math.abs(z-w.z)<w.d/2+.45);
+function step(from,to){if(from===to)return to;const prev=new Map([[to,to]]),list=[to];for(const c of list)for(const x of open[c])if(!prev.has(x)){prev.set(x,c);if(x===from)return c;list.push(x)}return from}
+function play(dt){
+ stageTime+=dt;time-=dt;const k=(a,b)=>keys[a]||keys[b]?1:0,p=cam.position;
+ const f=-mv.y+k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),r=mv.x+k('KeyD','ArrowRight')-k('KeyA','ArrowLeft'),s=Math.sin(yaw),c=Math.cos(yaw),dx=(-s*f+c*r)*4.6*dt,dz=(-c*f-s*r)*4.6*dt;
+ if(!blocked(p.x+dx,p.z))p.x+=dx;if(!blocked(p.x,p.z+dz))p.z+=dz;
+ const g=ghost.position,d=Math.hypot(p.x-g.x,p.z-g.z);
+ if(stageType===2){cycle-=dt;if(cycle<0){look=!look;cycle=look?2.2:3+Math.random()*3;if(look)tone(150,1,'sawtooth',.25,60);stageTime=look?0:stageTime}
+   ghost.visible=look;if(look){g.set(p.x-s*3.5,0,p.z-c*3.5);cycle>0&&cycle<1.7&&Math.hypot(f,r)>.2&&caught()}}
+ else if(stageTime>5){const here=cellAt(g.x,g.z),[tx,tz]=centre(nextCell);
+   if(Math.hypot(tx-g.x,tz-g.z)<.15)nextCell=step(here,cellAt(p.x,p.z));
+   const same=here===cellAt(p.x,p.z),[ax,az]=same?[p.x,p.z]:centre(nextCell),a=ax-g.x,b=az-g.z,m=Math.hypot(a,b)||1,v=(1.5+n*.035)*dt;g.x+=a/m*Math.min(v,m);g.z+=b/m*Math.min(v,m);
+   if(d<1.1)caught()}
+ ghost.rotation.y=Math.atan2(p.x-g.x,p.z-g.z);g.y=Math.sin(stageTime*3)*.15;
+ for(const i of items.slice()){i.m.rotation.y+=dt;if(Math.hypot(i.m.position.x-p.x,i.m.position.z-p.z)<1.4){scene.remove(i.m);items.splice(items.indexOf(i),1);got++;tone(600,.3,'sine',.2,900)}}
+ const danger=stageType===2?(look?1:0):Math.max(0,1-d/18);beatT-=dt;if(beatT<0){beatT=1.1-danger*.75;tone(55,.18,'sine',.5,35)}
+ $('red').style.opacity=stageType===2?(look?1:0):Math.max(0,danger-.55)*2;
+ if(state!=='play')return;
+ $('hud').textContent=`⏱ ${Math.ceil(Math.max(0,time))/60|0}:${String(Math.ceil(Math.max(0,time))%60).padStart(2,'0')} • ${got}/${need} — ${stageTime<5?goal():look?'🛑 نەلڤە!':door&&got?'بچە دەرگەهێ سۆر':''}`;
+ if(got>=need&&(!door||Math.hypot(p.x-door.position.x,p.z-door.position.z)<2))win();
+ else if(time<=0){menu('⏱ دەم خلاس بوو! دوبارە تاقی بکە.')}
+}
+let last=0;
+function loop(now){
+ requestAnimationFrame(loop);const dt=Math.min((now-last)/1000||0,.05);last=now;
+ if(state==='play')play(dt);
+ cam.rotation.set(pitch,yaw,0);beam.position.copy(cam.position);const c=Math.cos(pitch);aim.position.set(cam.position.x-Math.sin(yaw)*c*5,cam.position.y+Math.sin(pitch)*5,cam.position.z-Math.cos(yaw)*c*5);
+ beam.intensity=Math.random()<.02?.3:1.6;ren.render(scene,cam);
+}
+build();menu();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
